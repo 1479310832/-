@@ -43,11 +43,11 @@ tools:
 
 - 大纲文件路径（模式 A，用于生成缓存）
 - 章节编号（如第 11 章，模式 B）
-- 自定义查询（如“苏寒染在凌霄剑宗的第一次冲突”）
+- 自定义查询（如“主角在边境冒险者公会的首次交锋”）
 
 ### 2. 缓存检查（模式 B 优先执行）
 
-如果是模式 B（章节编号或自定义查询），先检查缓存。若调用方只提供章节编号，必须先从事件卡或 CLAUDE.md 进度解析事件编号（`event_padded`）和章节序号（`chapter_seq`），得到完整路径后再继续；如果无法定位，停止并返回”缺少事件/章节信息”。
+如果是模式 B（章节编号或自定义查询），先检查缓存。若调用方只提供章节编号，必须先从事件卡或 `AGENTS.md` 进度解析事件编号（`event_padded`）和章节序号（`chapter_seq`），得到完整路径后再继续；如果无法定位，停止并返回“缺少事件/章节信息”。
 
 1. 检查 `chapters/e{event_padded}/ch-{chapter_seq}/上下文.md` 是否存在
 2. 如果存在，检查缓存有效性：
@@ -84,13 +84,13 @@ python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search <query
 
 ```bash
 # 搜索角色
-python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search 苏寒染 --type character
+python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search 艾莉娅 --type character
 
 # 搜索地点
-python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search 凌霄剑宗 --type location
+python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search 王都白垩塔 --type location
 
 # 搜索势力
-python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search 凌霄剑宗 --type faction
+python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search 圣座教会 --type faction
 ```
 
 ### 5. 读取大纲文件
@@ -153,8 +153,8 @@ python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search 凌霄
 
 **关键区分**：
 
-- 正确：“第一章后境界提升到炼气四层”（第一章已写完，这是已完成成长）
-- 错误：“计划在第二章突破”（这是未来规划）
+- 正确：“第一章后晋升为白银级冒险者，左臂残留诅咒灼痕”（第一章已写完，这是已完成状态变更）
+- 错误：“计划在第二章觉醒高阶术式”（这是未来规划）
 
 如果发现错误内容，在输出中添加警告：
 
@@ -226,9 +226,9 @@ python ".agents/skills/novel-knowledge/scripts/knowledge_graph.py" search 凌霄
 | 外貌描述 | 必填 | 必填 | 可选 |
 | 核心性格 | 必填 | 必填 | 可选 |
 | 语言风格 | 必填 | 必填 | 可选 |
-| 动机 | 必填 | 必填 | 可选 |
-| 修为境界 | 必填 | 必填 | 可选 |
-| 人物关系 | 必填 | 必填 | 可选 |
+| 动机与底层逻辑 | 必填 | 必填 | 可选 |
+| 能力阶位与阵营 | 必填 | 必填 | 可选 |
+| 人物关系与称谓矩阵 | 必填 | 必填 | 可选 |
 | 记忆点（视觉+行为+反差） | 必填 | 建议 | 可选 |
 | 语言记忆点 | 必填 | 建议 | 可选 |
 

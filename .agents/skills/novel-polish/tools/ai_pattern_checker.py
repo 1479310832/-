@@ -97,22 +97,24 @@ AI_FICTION_CLICHE_PATTERNS = [
 WEAK_MODIFIER_RE = re.compile(r'半分|半点|一丝|一抹')
 WEAK_MODIFIER_MAX = 2
 
-# 日轻防串味：中式古装/武侠/明清市井禁用词（Rule 11，全文含对话一并检查）
+# 日轻防串味：中式古装/武侠/修真/明清市井禁用词（Rule 11，全文含对话一并检查）
 WUXIA_ARCHAIC_RE = re.compile(
     r'时辰|半刻钟|五更|三更|一炷香|[一二三四五六七八九十百半两数几]息|'
     r'[一二三四五六七八九十两半数几]丈|[一二三四五六七八九十两半数几]尺|半寸|'
     r'客栈|掌柜|店小二|货栈|账房|牙行|马牙子|牌匾|门匾|老丈|小人|脚夫|汉子|铜子|'
     r'二老爷|老爵爷|大老爷|官道|驿馆|茅厕|好嘞|抄家伙|煞神|碗口粗|一个箭步|'
     r'泼皮|盘缠|行头|银两|碎银|护驾|候驾|用膳|罪该万死|血债血偿|'
-    r'留具全尸|留个全尸|手刀|寸劲|丹田|内力|斗气|仁至义尽|事了拂衣去|打抱不平|江湖'
+    r'留具全尸|留个全尸|手刀|寸劲|丹田|内力|斗气|灵气|真气|元婴|金丹|筑基|炼气|渡劫|'
+    r'飞剑|法宝|储物袋|神识|宗门|掌门|仙子|道友|贫道|本座|仁至义尽|事了拂衣去|打抱不平|江湖'
 )
 
 # 企划人设标签、网游系统框与出戏烂梗拦截（Rule 12，全文含对话一并检查）
 META_TAG_SLANG_RE = re.compile(
     r'重女|病娇|傲娇|腹黑|三无|呆萌|白切黑|黑化|工具人|路人甲|'
     r'男主(?!人)|女主(?!人|教|官)|后宫|修罗场|开无双|刷首杀|草泥马|扫地机器人|二维码|'
-    r'立flag|外挂|属性面板|新手面板|【[^】]+】'
+    r'立flag|外挂|属性面板|新手面板'
 )
+BRACKET_SYSTEM_RE = re.compile(r'【[^】\n]+】')
 
 
 # ── 核心函数 ──────────────────────────────────────────────────────────
@@ -134,7 +136,7 @@ def _context(text: str, pos: int, width: int = 20) -> str:
     return snippet
 
 
-def check(text: str, threshold_config: Optional[dict] = None) -> list[dict]:
+def check(text: str, threshold_config: Optional[dict] = None, allow_brackets: bool = False) -> list[dict]:
     """
     运行全部 AI 痕迹检查，返回违规列表。
 
@@ -307,18 +309,27 @@ def check(text: str, threshold_config: Optional[dict] = None) -> list[dict]:
         })
 
     # 12. 企划人设标签、系统框与出戏烂梗检查（防第四面墙穿帮）
-    meta_matches = list(META_TAG_SLANG_RE.finditer(text))
-    if meta_matches:
-        items = []
-        for m in meta_matches:
-            items.append({
+    meta_items = []
+    for m in META_TAG_SLANG_RE.finditer(text):
+        meta_items.append({
+            'position': m.start(),
+            'context': _context(text, m.start()) + f'  [{m.group(0)}]',
+        })
+    if not allow_brackets:
+        for m in BRACKET_SYSTEM_RE.finditer(text):
+            # 忽略标题行中的【】
+            line_start = text.rfind('\n', 0, m.start()) + 1
+            if text[line_start:m.start()].lstrip().startswith('#'):
+                continue
+            meta_items.append({
                 'position': m.start(),
                 'context': _context(text, m.start()) + f'  [{m.group(0)}]',
             })
+    if meta_items:
         violations.append({
             'rule': '企划标签/系统框穿帮词',
-            'count': len(meta_matches),
-            'items': items,
+            'count': len(meta_items),
+            'items': meta_items,
         })
 
     return violations
@@ -333,6 +344,8 @@ def main():
                         help='以 JSON 格式输出结果')
     parser.add_argument('--fix', action='store_true',
                         help='输出修复建议')
+    parser.add_argument('--allow-brackets', action='store_true',
+                        help='放行系统面板类【...】方括号')
     args = parser.parse_args()
 
     path = Path(args.file)
@@ -346,7 +359,7 @@ def main():
         print(f'读取文件失败: {e}', file=sys.stderr)
         sys.exit(2)
 
-    violations = check(text)
+    violations = check(text, allow_brackets=args.allow_brackets)
 
     if args.json_output:
         result = {

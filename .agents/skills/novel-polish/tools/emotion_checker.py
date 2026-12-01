@@ -27,10 +27,10 @@ from pathlib import Path
 # 模式定义
 # ---------------------------------------------------------------------------
 
-# 直接情感标签 (tell)
+# 直接情感标签 (tell，覆盖第一人称与第三人称)
 DIRECT_EMOTION_RE = re.compile(
-    r'(他|她|它|这人)'
-    r'(?:很|非常|极其|特别|格外|异常|十分)?'
+    r'(我|他|她|它|这人)'
+    r'(?:很|非常|极其|特别|格外|异常|十分|心里很|心中十分)?'
     r'(愤怒|悲伤|高兴|开心|害怕|恐惧|焦虑|紧张|兴奋|感动|失望|绝望'
     r'|痛苦|难过|心痛|不安|震惊|恼怒|烦躁|委屈|尴尬|愧疚|后悔'
     r'|无奈|疲惫|心寒|心酸)'
@@ -45,28 +45,22 @@ SURGE_EMOTION_RE = re.compile(
 
 # 内心觉醒标签 (tell)
 REALIZATION_RE = re.compile(
-    r'(他|她)'
+    r'(我|他|她)'
     r'(?:突然|忽然|猛然)?'
-    r'(意识到|明白|发现|感觉到|感到|意识到)'
-    r'(?:，|了)'
+    r'(意识到|明白过来|察觉到事情不对|感觉到一丝)'
+    r'(?:，|了|：)'
 )
 
-# 动作传情模式 (show)
+# 动作传情与具象身体反馈模式 (show，剔除与 ai_pattern_checker 冲突的套词)
 ACTION_EMOTIONS = [
-    # Hand/arm tension
-    re.compile(r'攥紧|握紧|咬住|攥住|攥着|捏紧|攥出了汗'),
-    # Movement avoidance
-    re.compile(r'退后|后退|闪开|缩回|蜷缩'),
-    # Body freeze/speed
-    re.compile(r'加快|放慢|停住|僵住|顿住|愣住'),
-    # Breathing
-    re.compile(r'深吸|屏住|吐出一口气|抿紧'),
-    # Face/head
-    re.compile(r'别过|移开|低下|扬起|绷紧|咬着牙|绷着脸|沉着脸|黑着脸'),
-    # Specific body parts
+    re.compile(r'按住|扣住|握紧|捏紧|松开|收回手|指腹|指尖|虎口'),
+    re.compile(r'退后|后退|侧身|闪开|缩回|俯身|半蹲'),
+    re.compile(r'加快|放慢|停住|停下脚步|僵住|顿住|愣住'),
+    re.compile(r'屏住|吐出一口气|抿紧|压低嗓音|咽下'),
+    re.compile(r'别过|移开视线|低下头|抬起眼皮|绷紧|咬紧'),
     re.compile(
-        r'(?:后背|脊背|手心|指甲|膝盖|喉咙|胃|肩|脚底|太阳穴)'
-        r'(?:发紧|发麻|发凉|发热|发疼|发软|发沉|发木)'
+        r'(?:手心|掌心|膝盖|喉咙|胃里|肩膀|脚底|太阳穴|耳膜)'
+        r'(?:发紧|发麻|发热|发疼|发软|发沉|发木|嗡鸣)'
     ),
 ]
 
@@ -229,8 +223,13 @@ def check(text: str, ratio_threshold: float = 2.0) -> dict:
     action_details = _find_action_emotions(narrative)
     action_count = len(action_details)
 
-    # 展示/告知比率
-    show_tell_ratio = action_count / (emotion_label_count + 1)
+    # 展示/告知比率（若全文 0 个直白情感标签，不强迫硬塞模板动作）
+    if emotion_label_count == 0:
+        show_tell_ratio = float(action_count) if action_count > 0 else 99.0
+        ratio_ok = True
+    else:
+        show_tell_ratio = action_count / emotion_label_count
+        ratio_ok = show_tell_ratio >= ratio_threshold
 
     # 比喻密度
     metaphor_violations = _check_metaphor_density(text)
@@ -239,7 +238,7 @@ def check(text: str, ratio_threshold: float = 2.0) -> dict:
     info_dumps = _check_info_dumps(text)
 
     passed = (
-        show_tell_ratio >= ratio_threshold
+        ratio_ok
         and len(metaphor_violations) == 0
         and len(info_dumps) == 0
     )

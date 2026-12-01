@@ -10,7 +10,11 @@ import re
 import webbrowser
 from pathlib import Path
 
-def _resolve_project_root() -> Path:
+def _resolve_project_root(explicit: str | None = None) -> Path:
+    if explicit:
+        p = Path(explicit).resolve()
+        if p.is_dir():
+            return p
     env_root = os.environ.get("NOVEL_PROJECT_ROOT")
     if env_root:
         p = Path(env_root).resolve()
@@ -19,7 +23,14 @@ def _resolve_project_root() -> Path:
     cwd = Path.cwd().resolve()
     if (cwd / "memory").is_dir() or (cwd / "chapters").is_dir():
         return cwd
-    return Path(__file__).resolve().parents[4]
+    ws_root = Path(__file__).resolve().parents[4]
+    candidates = [
+        d for d in sorted(ws_root.iterdir())
+        if d.is_dir() and not d.name.startswith(".") and (d / "memory" / "_graph.json").is_file()
+    ]
+    if len(candidates) == 1:
+        return candidates[0]
+    return ws_root
 
 
 # 项目根目录（此脚本位于 .agents/skills/novel-progress/scripts/）
@@ -312,10 +323,14 @@ function toggle(catId) {{
 
 
 def main():
+    global PROJECT_ROOT
     parser = argparse.ArgumentParser(description="小说创作进度可视化")
+    parser.add_argument("--project", "-p", default=None, help="指定书目项目目录")
     parser.add_argument("--output", "-o", default=None, help="输出 HTML 路径（默认：项目根目录 progress.html）")
     parser.add_argument("--open", default="true", choices=["true", "false"], help="是否自动打开浏览器")
     args = parser.parse_args()
+    if args.project:
+        PROJECT_ROOT = _resolve_project_root(args.project)
 
     data = scan_project()
 

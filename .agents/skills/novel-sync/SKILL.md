@@ -12,7 +12,7 @@ description: 章节正文通过返修确认后，回写知识图谱、剧情摘�
 
 ### 1. 确认同步范围（主 session）
 
-用 `ask_question` 或简短确认消息，确认目标章节和将更新的文件（`past.md`、`future/` 线程与追踪、知识图谱索引、书目宪法 `AGENTS.md`/`CLAUDE.md` 的创作进度）。
+用 `ask_question` 或简短确认消息，确认目标章节和将更新的文件（`past.md`、`future/` 线程与追踪、知识图谱索引、书目宪法 `AGENTS.md` 的创作进度）。
 
 ### 2. 派发 subagent（或当前会话）执行
 
@@ -23,7 +23,7 @@ description: 章节正文通过返修确认后，回写知识图谱、剧情摘�
 
 ### 任务清单
 
-1. **更新剧情摘要**：读 `chapters/e{event_padded}/ch-{chapter_seq}/正文.md`，提取核心事件和关键变化，追加 ≤100 字摘要到 memory/past.md
+1. **更新剧情摘要**：读 `chapters/e{event_padded}/ch-{chapter_seq}/正文.md`，提取核心事件、时空推移和关键变化，追加 ≤100 字摘要到 memory/past.md
 
 2. **更新伏笔状态**：
    - 读 `memory/future/20-threads.md`，本章让某条线程进入新状态（Draft→Active→PaidOff）则更新
@@ -31,12 +31,12 @@ description: 章节正文通过返修确认后，回写知识图谱、剧情摘�
      - 待回收未移交的 → 追加到追踪表，大纲中标记"已移交追踪表"
      - 已回收的 → 从追踪表删除，大纲中标记"已同步"
 
-3. **实体变更检测**：扫描章节找新实体（地点/物品/势力），发现则创建 entity 文件。更新已有实体的状态变更（境界/关系/位置等）
+3. **实体变更检测**：扫描章节找新实体（角色/地点/物品/势力/概念），发现则创建带标准译名锁的 entity 文件。更新已有实体的状态变更（阶位/伤势/持有物/关系/认知边界/当前位置等）
 
 4. **重建知识图谱**：
-   - 运行 `python .agents/skills/novel-knowledge/scripts/knowledge_graph.py rebuild`（如单书位于子目录，先切换至该书目录或传入 `NOVEL_PROJECT_ROOT`）
+   - 运行 `python .agents/skills/novel-knowledge/scripts/knowledge_graph.py rebuild`
 
-5. **更新书目宪法（AGENTS.md / CLAUDE.md）创作进度**：统计已完成章节数，读取最新章节大纲的标题（仍为"待定"则不写标题），替换创作进度 section
+5. **更新书目宪法（AGENTS.md）创作进度**：统计已完成章节数与当前事件进度，更新创作进度 section
 ```
 
 ### 3. 展示同步报告
@@ -45,8 +45,8 @@ subagent 返回后，主 session 展示摘要：更新了哪些文件、发现�
 
 ## 约束
 
-- 剧情摘要 → past.md（已完成），角色成长 → 角色设定文件 + past.md，伏笔 → threads + sync-tracker，新实体 → entities/
-- ✅ 允许更新角色设定：境界变化、身份变化、关系变化、获得物品/功法、认知变化
+- 剧情摘要 → past.md（已完成），角色状态成长 → 角色设定文件 + past.md，伏笔 → threads + sync-tracker，新实体 → entities/
+- ✅ 允许更新角色设定：阶位与能力变化、身份爵位变化、关系与称谓变化、获得/消耗魔导具与关键物品、认知边界变化
 - ❌ 不能在设定文件中写未来规划（"计划下一章突破"等），那属于 future/
 
 ## 禁止

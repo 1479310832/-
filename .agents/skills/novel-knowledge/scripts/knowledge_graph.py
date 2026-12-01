@@ -23,7 +23,11 @@ from pathlib import Path
 from typing import Optional, Dict, List, Any
 
 
-def _resolve_project_root() -> Path:
+def _resolve_project_root(explicit: Optional[str] = None) -> Path:
+    if explicit:
+        p = Path(explicit).resolve()
+        if p.is_dir():
+            return p
     env_root = os.environ.get("NOVEL_PROJECT_ROOT")
     if env_root:
         p = Path(env_root).resolve()
@@ -32,17 +36,36 @@ def _resolve_project_root() -> Path:
     cwd = Path.cwd().resolve()
     if (cwd / "memory").is_dir() or (cwd / "chapters").is_dir():
         return cwd
-    return Path(__file__).resolve().parents[4]
+    ws_root = Path(__file__).resolve().parents[4]
+    candidates = [
+        d for d in sorted(ws_root.iterdir())
+        if d.is_dir() and not d.name.startswith(".") and (d / "memory" / "_graph.json").is_file()
+    ]
+    if len(candidates) == 1:
+        return candidates[0]
+    return ws_root
 
 
 PROJECT_ROOT = _resolve_project_root()
 MEMORY_DIR = PROJECT_ROOT / "memory"
 ENTITIES_DIR = MEMORY_DIR / "entities"
-EVENTS_DIR = PROJECT_ROOT / "events"
+EVENTS_DIR = MEMORY_DIR / "future" / "40-events"
+LEGACY_EVENTS_DIR = PROJECT_ROOT / "events"
 
 # 图谱和索引文件路径
 GRAPH_FILE = MEMORY_DIR / "_graph.json"
 INDEX_FILE = MEMORY_DIR / "_index.json"
+
+
+def _set_project_root(explicit: Optional[str] = None) -> None:
+    global PROJECT_ROOT, MEMORY_DIR, ENTITIES_DIR, EVENTS_DIR, LEGACY_EVENTS_DIR, GRAPH_FILE, INDEX_FILE
+    PROJECT_ROOT = _resolve_project_root(explicit)
+    MEMORY_DIR = PROJECT_ROOT / "memory"
+    ENTITIES_DIR = MEMORY_DIR / "entities"
+    EVENTS_DIR = MEMORY_DIR / "future" / "40-events"
+    LEGACY_EVENTS_DIR = PROJECT_ROOT / "events"
+    GRAPH_FILE = MEMORY_DIR / "_graph.json"
+    INDEX_FILE = MEMORY_DIR / "_index.json"
 
 
 def load_graph() -> Dict[str, Any]:
@@ -131,29 +154,37 @@ id: {entity_id}
 type: character
 name: {name}
 aliases: []
-tags: [主角]  # 可选: 主角/配角/反派
+tags: [主角]
 faction:
-realm:
+rank_or_tier:
 relations: []
 ---
 
 # {name}
 
-> 一句话身份描述
+> 一句话定位描述
 
-## 基本信息
-- **姓名**: {name}
-- **年龄**:
-- **身份**:
-- **境界**:
+## 基础信息
+- **全名与译名锁**: {name}
+- **种族 / 年龄**:
+- **身份 / 阵营**:
+- **能力与阶位**:
 
-## 外貌描写
-（待补充）
+## 记忆点与声线（日轻立绘 & 银魂法）
+- **视觉锚点**:
+- **行为习惯**:
+- **声线与称谓矩阵**:
+- **核心反差**:
 
-## 性格特点
-（待补充）
+## 动机与底层逻辑
+- **表面目标**:
+- **深层执念**:
 
-## 背景故事
+## 当前状态与认知边界
+- **当前位置与随身关键物**:
+- **已知情报与误判**:
+
+## 背景经历
 （待补充）
 """,
         "location": f"""---
@@ -168,17 +199,17 @@ relations: []
 
 # {name}
 
-> 一句话描述
+> 一句话西幻地理风物描述
 
 ## 基本信息
-- **名称**: {name}
-- **类型**:
-- **位置**:
+- **标准译名**: {name}
+- **类型**: 王都/边境城镇/迷宫/大圣堂/要塞
+- **地理位置与行程耗时**:
 
-## 描述
+## 视觉与感官锚点
 （待补充）
 
-## 相关角色
+## 关联势力与角色
 （待补充）
 """,
         "item": f"""---
@@ -192,17 +223,17 @@ relations: []
 
 # {name}
 
-> 一句话描述
+> 一句话器物描述
 
 ## 基本信息
-- **名称**: {name}
-- **类型**:
-- **持有者**:
+- **标准译名**: {name}
+- **类型**: 圣遗物/魔导具/冷兵器/炼金药剂/契约信物
+- **当前持有者**:
 
-## 描述
+## 外观与质感锚点
 （待补充）
 
-## 能力/效果
+## 机制与限制代价
 （待补充）
 """,
         "faction": f"""---
@@ -216,16 +247,35 @@ relations: []
 
 # {name}
 
-> 一句话描述
+> 一句话势力定位
 
 ## 基本信息
-- **名称**: {name}
-- **类型**: 宗门/组织
+- **标准译名**: {name}
+- **类型**: 王室/封建大贵族/圣座教会/冒险者公会/商会/骑士团
 
-## 组织结构
+## 权力结构与礼法敬称
 （待补充）
 
-## 核心人物
+## 核心利益与内部裂痕
+（待补充）
+""",
+        "concept": f"""---
+id: {entity_id}
+type: concept
+name: {name}
+aliases: []
+tags: []
+relations: []
+---
+
+# {name}
+
+> 一句话规则定义
+
+## 核心机制
+（待补充）
+
+## 阶位划分与限制代价
 （待补充）
 """,
         "event": f"""---
@@ -515,11 +565,12 @@ def search_knowledge(query: str, search_type: Optional[str] = None, limit: int =
         results = search_in_file(filepath, query_terms)
         all_results.extend(results)
 
-    # 搜索 events
-    if EVENTS_DIR.exists():
-        for filepath in EVENTS_DIR.glob("*.md"):
-            results = search_in_file(filepath, query_terms)
-            all_results.extend(results)
+    # 搜索 events（含 memory/future/40-events/ 与兼容旧目录 events/）
+    for ev_dir in (EVENTS_DIR, LEGACY_EVENTS_DIR):
+        if ev_dir.exists():
+            for filepath in ev_dir.glob("*.md"):
+                results = search_in_file(filepath, query_terms)
+                all_results.extend(results)
 
     all_results.sort(key=lambda x: x.relevance, reverse=True)
     return [asdict(r) for r in all_results[:limit]]
@@ -687,12 +738,14 @@ def rebuild_index() -> dict:
                     aliases = frontmatter.get("aliases", [])
 
                     # 添加到图谱
+                    rank_or_tier = frontmatter.get("rank_or_tier", "")
                     graph["entities"][entity_id] = {
                         "name": name,
                         "type": entity_type,
                         "tags": tags,
                         "aliases": aliases,
                         "faction": faction,
+                        "rank_or_tier": rank_or_tier,
                         "file": str(filepath.relative_to(PROJECT_ROOT)),
                         "description": extract_title(content, filepath)
                     }
@@ -733,64 +786,94 @@ def rebuild_index() -> dict:
 
                     entities_count += 1
 
-    # 2. 扫描事件文件
-    if EVENTS_DIR.exists():
-        for filepath in EVENTS_DIR.glob("*.md"):
-            content, _ = load_file(filepath)
-            if not content:
-                continue
+    # 2. 扫描事件文件（memory/future/40-events/ 及旧 events/）
+    for ev_dir in (EVENTS_DIR, LEGACY_EVENTS_DIR):
+        if ev_dir.exists():
+            for filepath in sorted(ev_dir.glob("*.md")):
+                content, _ = load_file(filepath)
+                if not content:
+                    continue
 
-            frontmatter = parse_frontmatter(content)
-            entity_id = frontmatter.get("id", filepath.stem)
-            name = frontmatter.get("name", filepath.stem)
-            tags = frontmatter.get("tags", [])
+                frontmatter = parse_frontmatter(content)
+                entity_id = frontmatter.get("id", filepath.stem)
+                name = frontmatter.get("name", extract_title(content, filepath))
+                tags = frontmatter.get("tags", [])
 
-            # 添加到图谱
-            graph["entities"][entity_id] = {
-                "name": name,
-                "type": "event",
-                "tags": tags,
-                "file": str(filepath.relative_to(PROJECT_ROOT)),
-                "description": extract_title(content, filepath)
-            }
+                graph["entities"][entity_id] = {
+                    "name": name,
+                    "type": "event",
+                    "tags": tags,
+                    "aliases": [],
+                    "file": str(filepath.relative_to(PROJECT_ROOT)),
+                    "description": extract_title(content, filepath)
+                }
 
-            # 更新索引
-            if name:
-                index["name_index"][name] = entity_id
-            for tag in tags:
-                if tag not in index["tag_index"]:
-                    index["tag_index"][tag] = []
-                if entity_id not in index["tag_index"][tag]:
-                    index["tag_index"][tag].append(entity_id)
-            if "event" not in index["type_index"]:
-                index["type_index"]["event"] = []
-            if entity_id not in index["type_index"]["event"]:
-                index["type_index"]["event"].append(entity_id)
+                if name:
+                    index["name_index"][name] = entity_id
+                for tag in tags:
+                    if tag not in index["tag_index"]:
+                        index["tag_index"][tag] = []
+                    if entity_id not in index["tag_index"][tag]:
+                        index["tag_index"][tag].append(entity_id)
+                if "event" not in index["type_index"]:
+                    index["type_index"]["event"] = []
+                if entity_id not in index["type_index"]["event"]:
+                    index["type_index"]["event"].append(entity_id)
 
-            entities_count += 1
+                entities_count += 1
 
     # 3. 保存图谱和索引
     save_graph(graph)
     save_index(index)
 
-    return {"status": "success", "entities_indexed": entities_count}
+    return {"status": "success", "entities_indexed": entities_count, "project_root": str(PROJECT_ROOT)}
+
+
+def export_glossary(entity_type: Optional[str] = None) -> List[Dict[str, Any]]:
+    """导出专有译名、别名、阵营与阶位锁定表"""
+    graph = load_graph()
+    entries = []
+    for eid, info in graph.get("entities", {}).items():
+        etype = info.get("type", "")
+        if etype == "event":
+            continue
+        if entity_type and etype != entity_type:
+            continue
+        entries.append({
+            "id": eid,
+            "type": etype,
+            "name": info.get("name", ""),
+            "aliases": info.get("aliases", []),
+            "faction": info.get("faction", ""),
+            "rank_or_tier": info.get("rank_or_tier", ""),
+            "tags": info.get("tags", []),
+            "file": info.get("file", ""),
+        })
+    type_order = {"character": 0, "faction": 1, "location": 2, "concept": 3, "item": 4}
+    entries.sort(key=lambda x: (type_order.get(x["type"], 9), x["name"]))
+    return entries
 
 
 def main():
     """主函数"""
     parser = argparse.ArgumentParser(
-        description="知识图谱工具 - 搜索和管理小说设定",
+        description="知识图谱与专有译名锁工具 - 搜索和管理中世纪西幻轻小说设定",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""示例:
-  python {SKILL_DIR}/scripts/knowledge_graph.py search 苏寒染
-  python {SKILL_DIR}/scripts/knowledge_graph.py search 凌霄剑宗 -t location
-  python {SKILL_DIR}/scripts/knowledge_graph.py update character 张三
-  python {SKILL_DIR}/scripts/knowledge_graph.py relations char_苏寒染
-  python {SKILL_DIR}/scripts/knowledge_graph.py tags 主角
-  python {SKILL_DIR}/scripts/knowledge_graph.py rebuild
+  python .agents/skills/novel-knowledge/scripts/knowledge_graph.py glossary
+  python .agents/skills/novel-knowledge/scripts/knowledge_graph.py search 圣座教会
+  python .agents/skills/novel-knowledge/scripts/knowledge_graph.py update character 艾莉娅
+  python .agents/skills/novel-knowledge/scripts/knowledge_graph.py relations char_艾莉娅
+  python .agents/skills/novel-knowledge/scripts/knowledge_graph.py rebuild
 """
     )
+    parser.add_argument("--project", "-p", default=None, help="显式指定书目项目目录")
     subparsers = parser.add_subparsers(dest="command", help="可用命令")
+
+    # glossary 命令
+    glossary_parser = subparsers.add_parser("glossary", help="导出专有译名与称谓锁定表")
+    glossary_parser.add_argument("--type", "-t", help="按类型过滤 (character/faction/location/concept/item)")
+    glossary_parser.add_argument("--json", "-j", action="store_true", help="输出 JSON")
 
     # search 命令
     search_parser = subparsers.add_parser("search", help="搜索知识图谱")
@@ -821,12 +904,27 @@ def main():
     rebuild_parser.add_argument("--json", "-j", action="store_true", help="输出 JSON")
 
     args = parser.parse_args()
+    _set_project_root(args.project)
 
     if not args.command:
         parser.print_help()
         sys.exit(1)
 
-    if args.command == "search":
+    if args.command == "glossary":
+        entries = export_glossary(args.type)
+        if args.json:
+            print(json.dumps(entries, ensure_ascii=False, indent=2))
+        elif not entries:
+            print(f"当前书目（{PROJECT_ROOT.name}）知识图谱暂无已登记实体。")
+        else:
+            print(f"═══ 专有译名与设定锁定表（项目：{PROJECT_ROOT.name}，共 {len(entries)} 项）═══")
+            for e in entries:
+                alias_str = f" | 别名/简称: {', '.join(e['aliases'])}" if e["aliases"] else ""
+                fac_str = f" | 阵营: {e['faction']}" if e["faction"] else ""
+                tier_str = f" | 阶位/头衔: {e['rank_or_tier']}" if e["rank_or_tier"] else ""
+                print(f"  [{e['type']}] {e['name']}{alias_str}{fac_str}{tier_str}")
+
+    elif args.command == "search":
         results = search_knowledge(args.query, args.type, args.limit)
         if args.json:
             print(json.dumps(results, ensure_ascii=False, indent=2))

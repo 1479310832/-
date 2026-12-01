@@ -44,6 +44,15 @@ def get_project_root() -> Path:
     if (cwd / "memory").is_dir() or (cwd / "chapters").is_dir():
         return cwd
 
+    # 2.5 自动探测工作区下唯一的活跃书目子目录
+    ws_root = Path(__file__).resolve().parents[4]
+    candidates = [
+        d for d in sorted(ws_root.iterdir())
+        if d.is_dir() and not d.name.startswith(".") and (d / "memory" / "_graph.json").is_file()
+    ]
+    if len(candidates) == 1:
+        return candidates[0]
+
     # 3. git 仓库根目录
     try:
         result = subprocess.run(
