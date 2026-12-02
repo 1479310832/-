@@ -75,6 +75,24 @@
       "file": "memory\\entities\\characters\\雨泠.md",
       "description": "雨泠"
     },
+    "char_马尔科姆": {
+      "name": "马尔科姆",
+      "type": "character",
+      "tags": [
+        "反派",
+        "净世庭",
+        "五阶审判官",
+        "第一卷关底强敌"
+      ],
+      "aliases": [
+        "马尔科姆·冯·克劳泽",
+        "灰衣审判官"
+      ],
+      "faction": "圣煌教国·净世庭",
+      "rank_or_tier": "第五阶初段（领域构筑阶高阶审判官，统辖南方猎核特遣队）",
+      "file": "memory\\entities\\characters\\马尔科姆.md",
+      "description": "马尔科姆·冯·克劳泽"
+    },
     "con_原初神骸与星蚀灾厄": {
       "name": "原初神骸与第三次星蚀灾厄",
       "type": "concept",
@@ -280,6 +298,22 @@
       "aliases": [],
       "file": "memory\\future\\40-events\\E02-五百金货寻人令与铁索封桥.md",
       "description": "事件: 五百金货寻人令与铁索封桥"
+    },
+    "E03-静默丝庭的医生与皇血魔核": {
+      "name": "事件: 静默丝庭的医生与皇血魔核",
+      "type": "event",
+      "tags": [],
+      "aliases": [],
+      "file": "memory\\future\\40-events\\E03-静默丝庭的医生与皇血魔核.md",
+      "description": "事件: 静默丝庭的医生与皇血魔核"
+    },
+    "E04-觊觎魔核的猎犬与永冬逼近": {
+      "name": "事件: 觊觎魔核的猎犬与永冬逼近",
+      "type": "event",
+      "tags": [],
+      "aliases": [],
+      "file": "memory\\future\\40-events\\E04-觊觎魔核的猎犬与永冬逼近.md",
+      "description": "事件: 觊觎魔核的猎犬与永冬逼近"
     }
   },
   "relations": [
@@ -324,6 +358,24 @@
       "to": "char_拉克丝",
       "type": "跑路结缘的第二位伴侣（待第一卷相遇）",
       "note": "在逃亡途中为其解除旧疾反噬并结下生死羁绊"
+    },
+    {
+      "from": "char_马尔科姆",
+      "to": "char_维克多",
+      "type": "上下级（维克多的直属上司）",
+      "note": "负责统筹南北交界神骸污染实验与灾厄皇血魔核猎取计划"
+    },
+    {
+      "from": "char_马尔科姆",
+      "to": "char_拉克丝",
+      "type": "猎核死敌",
+      "note": "摸清拉克丝每逢满月『皇血魔核』受灰烬碎屑反噬虚弱的规律，率队潜入静默丝庭企图活剖皇血魔核"
+    },
+    {
+      "from": "char_马尔科姆",
+      "to": "char_雨泠",
+      "type": "第一卷关底死敌（E04被双人联手斩杀）",
+      "note": "沦为雨泠解锁第二阶段『皇血银丝·外置回路编织』的首块试刀石"
     },
     {
       "from": "con_原初神骸与星蚀灾厄",
